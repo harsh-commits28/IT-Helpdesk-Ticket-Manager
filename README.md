@@ -114,7 +114,11 @@ IT-Helpdesk-Ticket-Manager/
 ├── helpdesk.db       # SQLite database (auto-created)
 ├── seed_demo.py      # Loads sample tickets for the demonstration
 ├── docs/
-│   └── dashboard.png  # Dashboard screenshot used in this README
+│   ├── dashboard.png   # Dashboard screenshot used in this README
+│   ├── API.md          # REST API documentation
+│   ├── DESIGN.md       # UML / architecture diagrams
+│   ├── TEST_CASES.md   # Test-case table and results
+│   └── coverage.txt    # Backend coverage report
 └── tests/
     └── test_manager.py  # Unit / API tests
 ```
@@ -205,6 +209,13 @@ total count, most common issue type, issue-type distribution, status summary for
 Open / Assigned / Closed, input validation, safe parameterized inserts,
 update/delete (CRUD), and every API endpoint. Tests use a temporary database so
 the real `helpdesk.db` is untouched.
+
+Supporting evidence for the report:
+
+- `docs/API.md` – REST API reference with request/response examples
+- `docs/DESIGN.md` – use-case, class, sequence, ER and deployment diagrams (Mermaid)
+- `docs/TEST_CASES.md` – automated and manual test-case table with results
+- `docs/coverage.txt` – backend coverage report (93% total)
 
 Manual check in the browser:
 

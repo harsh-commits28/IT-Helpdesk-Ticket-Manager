@@ -9,8 +9,10 @@ __pycache__/
 # Runtime database (created automatically by the application)
 helpdesk.db
 
-# Test caches
+# Test / coverage caches
 .pytest_cache/
+.coverage
+htmlcov/
 
 # OS / editor files
 .DS_Store

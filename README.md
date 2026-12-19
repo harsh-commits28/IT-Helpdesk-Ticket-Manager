@@ -5,6 +5,8 @@
 **Student:** HARSH VARDHAN CHAUHAN
 **USN:** 1BY25CS123
 
+**GitHub repository:** https://github.com/harsh-commits28/IT-Helpdesk-Ticket-Manager
+
 ---
 
 ![IT Helpdesk dashboard](docs/dashboard.png)
@@ -183,7 +185,7 @@ git status                 # see changed files
 git add .
 git commit -m "Descriptive message"
 git log --oneline          # view commit history
-git remote add origin <repository-url>
+git remote add origin https://github.com/harsh-commits28/IT-Helpdesk-Ticket-Manager.git
 git push -u origin main
 ```
 

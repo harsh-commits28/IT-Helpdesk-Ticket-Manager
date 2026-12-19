@@ -1,0 +1,18 @@
+# Virtual environment
+venv/
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Runtime database (created automatically by the application)
+helpdesk.db
+
+# Test caches
+.pytest_cache/
+
+# OS / editor files
+.DS_Store
+.idea/
+.vscode/

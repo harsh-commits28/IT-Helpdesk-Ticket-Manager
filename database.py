@@ -53,6 +53,20 @@ def init_db():
             )
             """
         )
+        # Non-structural performance indexes: these do not change the required
+        # tickets table or its five columns.
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tickets_status "
+            "ON tickets (status)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tickets_issue_type "
+            "ON tickets (issue_type)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tickets_raised_date "
+            "ON tickets (raised_date)"
+        )
         conn.commit()
 
 

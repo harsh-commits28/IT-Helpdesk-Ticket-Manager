@@ -57,6 +57,7 @@ The college IT team handles requests such as Wi-Fi issues and software installs 
 - **Database file:** `helpdesk.db`
 - Created automatically in the project folder when the application starts.
 - All access goes through `database.py`, which is called only by the Flask API.
+- Three non-structural indexes (`status`, `issue_type`, `raised_date`) are created automatically for faster status, issue and date queries. They do not change the table or its five required columns.
 
 ## 8. Table Details
 

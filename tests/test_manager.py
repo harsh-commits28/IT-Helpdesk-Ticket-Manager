@@ -211,5 +211,16 @@ class HelpdeskManagerTests(unittest.TestCase):
         self.assertEqual(response.get_json()["distribution"], expected)
 
 
+    def test_16_performance_indexes_exist(self):
+        with closing(database.get_connection()) as conn:
+            indexes = {row["name"] for row in conn.execute("PRAGMA index_list(tickets)")}
+        for name in [
+            "idx_tickets_status",
+            "idx_tickets_issue_type",
+            "idx_tickets_raised_date",
+        ]:
+            self.assertIn(name, indexes)
+
+
 if __name__ == "__main__":
     unittest.main()

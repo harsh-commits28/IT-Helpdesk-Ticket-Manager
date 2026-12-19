@@ -109,8 +109,9 @@ IT-Helpdesk-Ticket-Manager/
 ├── README.md         # This documentation
 ├── prompts_log.md    # AI prompts, errors and fixes log
 ├── .gitignore        # Git exclusions
+├── .coveragerc       # Coverage configuration
 ├── .streamlit/
-│   └── config.toml   # Light theme configuration
+│   └── config.toml   # Dark theme configuration
 ├── helpdesk.db       # SQLite database (auto-created)
 ├── seed_demo.py      # Loads sample tickets for the demonstration
 ├── docs/

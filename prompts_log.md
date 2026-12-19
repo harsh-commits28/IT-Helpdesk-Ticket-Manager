@@ -35,7 +35,7 @@ that appeared, and how they were fixed, as required by the assessment brief.
 | 5 | Unit tests could have polluted the real `helpdesk.db`. | Tests patch `database.DB_PATH` to a temporary file created with `tempfile.mkdtemp()`. |
 | 6 | `ResourceWarning: unclosed database` because sqlite3's `with` block commits but does not close. | Added a `_connection()` context manager that closes the connection in `finally`. |
 | 7 | Flask `jsonify` sorted keys alphabetically, so the table columns lost their required order. | Set `app.json.sort_keys = False`. |
-| 8 | Streamlit deprecated `use_container_width`. | Switched to `width="stretch"` and raised the minimum Streamlit version. |
+| 8 | Streamlit deprecated `use_container_width`. | A development build switched to `width="stretch"`; the current UI uses `use_container_width=True` on its native navigation/filter buttons, so no layout change is needed for submission. |
 | 9 | Windows console (`cp1252`) failed to print the emoji title during the live AppTest check. | Reconfigured the temporary check script's stdout to UTF-8. |
 | 10 | Streamlit intercepts plain HTML anchor clicks inside `st.markdown`, so `<a href="?view=tickets">` links did not navigate. | Replaced all navigation/deep-links with native `st.button` callbacks that set `st.query_params`. |
 | 11 | Streamlit's own `.stMarkdown a` styles overrode the custom link styling (underlined blue links, heading anchors). | Added higher-specificity CSS overrides; later removed anchors entirely in the button-based redesign. |

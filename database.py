@@ -157,6 +157,17 @@ def get_most_common_issue():
     return row["issue_type"], row["cnt"]
 
 
+def get_issue_distribution():
+    """Return {issue_type, count} for every issue type, ordered by frequency."""
+    init_db()
+    with _connection() as conn:
+        rows = conn.execute(
+            f"SELECT issue_type, COUNT(*) AS cnt FROM {TABLE_NAME} "
+            f"GROUP BY issue_type ORDER BY cnt DESC, issue_type ASC"
+        ).fetchall()
+    return [{"issue_type": row["issue_type"], "count": row["cnt"]} for row in rows]
+
+
 def get_status_summary():
     """Return counts for Open, Assigned and Closed from the database."""
     init_db()

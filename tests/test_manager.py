@@ -197,5 +197,19 @@ class HelpdeskManagerTests(unittest.TestCase):
         self.assertEqual(self.client.get(f"/tickets/{ticket_id}").status_code, 404)
 
 
+    def test_15_issue_distribution_from_database_and_api(self):
+        database.insert_ticket("A", "Wi-Fi issue", "2026-12-01", "Open")
+        database.insert_ticket("B", "Wi-Fi issue", "2026-12-02", "Assigned")
+        database.insert_ticket("C", "Software install", "2026-12-03", "Closed")
+        expected = [
+            {"issue_type": "Wi-Fi issue", "count": 2},
+            {"issue_type": "Software install", "count": 1},
+        ]
+        self.assertEqual(database.get_issue_distribution(), expected)
+        response = self.client.get("/stats/issue-distribution")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["distribution"], expected)
+
+
 if __name__ == "__main__":
     unittest.main()

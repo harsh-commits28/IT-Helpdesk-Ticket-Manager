@@ -68,13 +68,23 @@ The college IT team handles requests such as Wi-Fi issues and software installs 
 
 | # | Feature | Where in the app |
 |---|---------|------------------|
-| 1 | Add Record | Sidebar → **Add Record** form |
-| 2 | View Records | Sidebar → **View Records** table |
-| 3 | Total Tickets Raised | Sidebar → **Total Tickets Raised** |
-| 4 | Most Common Issue Type | Sidebar → **Most Common Issue Type** |
-| 5 | Status-wise Summary (Open / Assigned / Closed) | Sidebar → **Status-wise Summary** |
+| 1 | Add Record | Sidebar → **➕ Add Record** form |
+| 2 | View Records | Sidebar → **📋 View Records** table |
+| 3 | Total Tickets Raised | Sidebar → **🔢 Total Tickets Raised** |
+| 4 | Most Common Issue Type | Sidebar → **🔥 Most Common Issue Type** |
+| 5 | Status-wise Summary (Open / Assigned / Closed) | Sidebar → **📈 Status-wise Summary** |
+
+All five features are also summarized visually on the **🏠 Overview** dashboard.
 
 **Input validation:** Raised By and Issue Type cannot be empty; Raised Date must be a valid date; Status must be one of Open / Assigned / Closed. Validation is performed in the Streamlit form and again in the API.
+
+### Presentation and supporting features
+
+- **🏠 Overview** – metric cards, a status bar chart, a CSS donut chart and a recent-tickets table.
+- **📋 View Records** – live search, status filter and CSV download, with the exact five database columns shown.
+- **✏️ Manage Tickets** – update and delete tickets through the API (complete CRUD as required by the assessment brief).
+- **🔥 Most Common Issue Type** – also shows a bar chart of all issue types, computed with SQL `GROUP BY`.
+- Custom CSS theme, gradient hero, status badges, empty states and toast feedback — no extra UI library is used.
 
 ## 10. Project Structure
 
@@ -88,6 +98,8 @@ IT-Helpdesk-Ticket-Manager/
 ├── README.md         # This documentation
 ├── prompts_log.md    # AI prompts, errors and fixes log
 ├── .gitignore        # Git exclusions
+├── .streamlit/
+│   └── config.toml   # Light theme configuration
 ├── helpdesk.db       # SQLite database (auto-created)
 └── tests/
     └── test_manager.py  # Unit / API tests
@@ -175,16 +187,19 @@ python -m unittest discover -s tests -v
 ```
 
 The suite verifies: database creation and exact schema, insertion and retrieval,
-total count, most common issue type, status summary for Open / Assigned / Closed,
-input validation, safe parameterized inserts, update/delete (CRUD), and every API
-endpoint. Tests use a temporary database so the real `helpdesk.db` is untouched.
+total count, most common issue type, issue-type distribution, status summary for
+Open / Assigned / Closed, input validation, safe parameterized inserts,
+update/delete (CRUD), and every API endpoint. Tests use a temporary database so
+the real `helpdesk.db` is untouched.
 
 Manual check in the browser:
 
 1. Add a ticket with Status = Open, then another with Status = Assigned and one with Closed.
-2. **View Records** – confirm all five columns are shown.
-3. **Total Tickets Raised** – confirm the count matches.
-4. **Most Common Issue Type** – add several tickets with the same issue type and confirm it appears.
-5. **Status-wise Summary** – confirm Open / Assigned / Closed counts change after adding tickets.
+2. **📋 View Records** – confirm all five columns are shown; try the search box, status filter and CSV download.
+3. **🔢 Total Tickets Raised** – confirm the count matches.
+4. **🔥 Most Common Issue Type** – add several tickets with the same issue type and confirm it appears in both the metric and the chart.
+5. **📈 Status-wise Summary** – confirm Open / Assigned / Closed counts change after adding tickets.
+6. **🏠 Overview** – confirm the cards, charts and recent tickets reflect the same data.
+7. **✏️ Manage Tickets** – edit a ticket's status and delete a ticket, then re-check the statistics.
 
 A record of the AI prompts used and the errors fixed is kept in `prompts_log.md`.

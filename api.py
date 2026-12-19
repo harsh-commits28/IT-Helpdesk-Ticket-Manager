@@ -134,6 +134,11 @@ def most_common_issue():
     return jsonify({"success": True, "issue_type": issue, "count": count})
 
 
+@app.get("/stats/issue-distribution")
+def issue_distribution():
+    return jsonify({"success": True, "distribution": database.get_issue_distribution()})
+
+
 @app.get("/stats/status-summary")
 def status_summary():
     return jsonify({"success": True, "summary": database.get_status_summary()})

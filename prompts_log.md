@@ -13,6 +13,8 @@ that appeared, and how they were fixed, as required by the assessment brief.
 4. *"Create a Streamlit frontend with navigation for exactly the five required features and clear success/error feedback."*
 5. *"Write unit tests that verify database creation, schema, insertion, retrieval, all statistics, validation and every API endpoint using a temporary database."*
 6. *"Write a README covering all sixteen required documentation sections."*
+7. *"The Streamlit app looks too basic. Improve the overall visual quality and add useful features, but keep the exact database, five required features and technology stack unchanged."*
+8. *"Add an SQL-computed issue-distribution endpoint so the new chart comes from real database records, and cover it with tests."*
 
 ## Errors encountered and fixes
 
@@ -23,6 +25,10 @@ that appeared, and how they were fixed, as required by the assessment brief.
 | 3 | Ambiguity: the PDF required a REST API and CRUD while the project spec demanded the simple mandatory stack. | Resolved with the user: Streamlit frontend + Flask REST API + SQLite, exposing exactly the five required features. |
 | 4 | Risk of multiple Flask servers when Streamlit reruns the script on every interaction. | Added a `st.session_state` flag plus an HTTP `/health` check so the API thread is started only once. |
 | 5 | Unit tests could have polluted the real `helpdesk.db`. | Tests patch `database.DB_PATH` to a temporary file created with `tempfile.mkdtemp()`. |
+| 6 | `ResourceWarning: unclosed database` because sqlite3's `with` block commits but does not close. | Added a `_connection()` context manager that closes the connection in `finally`. |
+| 7 | Flask `jsonify` sorted keys alphabetically, so the table columns lost their required order. | Set `app.json.sort_keys = False`. |
+| 8 | Streamlit deprecated `use_container_width`. | Switched to `width="stretch"` and raised the minimum Streamlit version. |
+| 9 | Windows console (`cp1252`) failed to print the emoji title during the live AppTest check. | Reconfigured the temporary check script's stdout to UTF-8. |
 
 ## Result
 

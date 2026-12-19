@@ -86,12 +86,12 @@ and in the dashboard's clickable metric cards.
 
 ### Presentation and supporting features
 
-- **Dashboard** – five clickable KPI cards (Total / Open / Assigned / Closed / Top Issue), a live status donut with legend, a ranked issue-volume panel, and a compact Recent Tickets table.
+- **Dashboard** – a live queue strip (open count, oldest open ticket, resolution rate), five clickable KPI cards (Total / Open / Assigned / Closed / Top Issue), a status donut with distribution bar, a ranked issue-volume panel, and a compact Recent Tickets table.
 - **Tickets** – status filter buttons, issue-type filter, live search, CSV download and the exact five database columns in a clean table.
 - **Manage a ticket** – edit/delete controls inside the Tickets screen, through the API (complete CRUD as required by the assessment brief).
 - **New ticket** – focused two-column form; on success the app shows a confirmation and returns to the refreshed ticket list.
 - Navigation and deep-links use native Streamlit buttons with URL query parameters (`?view=...&status=...&issue=...`), because Streamlit intercepts plain HTML anchors.
-- Restrained enterprise styling: neutral surfaces, one accent colour, status chips and clear empty states — no extra UI library.
+- Restrained dark enterprise theme (configured in `.streamlit/config.toml`): deep navy surfaces, one blue accent colour, consistent status chips and clear empty states — no extra UI library.
 
 ## 10. Project Structure
 

@@ -16,6 +16,7 @@ that appeared, and how they were fixed, as required by the assessment brief.
 7. *"The Streamlit app looks too basic. Improve the overall visual quality and add useful features, but keep the exact database, five required features and technology stack unchanged."*
 8. *"Add an SQL-computed issue-distribution endpoint so the new chart comes from real database records, and cover it with tests."*
 9. *"The frontend looks empty with 0/0 everywhere. Add specific sample data so the demonstration looks populated, while keeping every statistic calculated from the database."*
+10. *"Significantly improve the frontend/UI/UX. Do not rebuild the backend. Replace the sidebar-first CRUD layout with a real IT Helpdesk product: dashboard home, clickable KPI cards, status and issue analytics, recent tickets, prominent create action, and a proper All Tickets screen. Keep every value live from SQLite."*
 
 ## Errors encountered and fixes
 
@@ -30,6 +31,9 @@ that appeared, and how they were fixed, as required by the assessment brief.
 | 7 | Flask `jsonify` sorted keys alphabetically, so the table columns lost their required order. | Set `app.json.sort_keys = False`. |
 | 8 | Streamlit deprecated `use_container_width`. | Switched to `width="stretch"` and raised the minimum Streamlit version. |
 | 9 | Windows console (`cp1252`) failed to print the emoji title during the live AppTest check. | Reconfigured the temporary check script's stdout to UTF-8. |
+| 10 | Streamlit intercepts plain HTML anchor clicks inside `st.markdown`, so `<a href="?view=tickets">` links did not navigate. | Replaced all navigation/deep-links with native `st.button` callbacks that set `st.query_params`. |
+| 11 | Streamlit's own `.stMarkdown a` styles overrode the custom link styling (underlined blue links, heading anchors). | Added higher-specificity CSS overrides; later removed anchors entirely in the button-based redesign. |
+| 12 | The KPI card row wrapped from five cards to 3+2 at ~1150px. | Used an explicit five-column grid with responsive breakpoints. |
 
 ## Result
 

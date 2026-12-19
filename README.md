@@ -68,23 +68,26 @@ The college IT team handles requests such as Wi-Fi issues and software installs 
 
 | # | Feature | Where in the app |
 |---|---------|------------------|
-| 1 | Add Record | Sidebar → **➕ Add Record** form |
-| 2 | View Records | Sidebar → **📋 View Records** table |
-| 3 | Total Tickets Raised | Sidebar → **🔢 Total Tickets Raised** |
-| 4 | Most Common Issue Type | Sidebar → **🔥 Most Common Issue Type** |
-| 5 | Status-wise Summary (Open / Assigned / Closed) | Sidebar → **📈 Status-wise Summary** |
+| 1 | Add Record | Top bar → **+ New ticket** form |
+| 2 | View Records | Top bar → **Tickets** → All Tickets table |
+| 3 | Total Tickets Raised | Dashboard → **Total Tickets** KPI card (also shown on the Tickets screen) |
+| 4 | Most Common Issue Type | Dashboard → **Top Issue** KPI and **Common Issues** ranked bars |
+| 5 | Status-wise Summary (Open / Assigned / Closed) | Dashboard → **Ticket Status** donut and legend; Tickets → status filter buttons |
 
-All five features are also summarized visually on the **🏠 Overview** dashboard.
+The five features are embedded in the product flow rather than shown as a
+sidebar menu. The Streamlit sidebar is hidden; navigation lives in the top bar
+and in the dashboard's clickable metric cards.
 
 **Input validation:** Raised By and Issue Type cannot be empty; Raised Date must be a valid date; Status must be one of Open / Assigned / Closed. Validation is performed in the Streamlit form and again in the API.
 
 ### Presentation and supporting features
 
-- **🏠 Overview** – metric cards, a status bar chart, a CSS donut chart and a recent-tickets table.
-- **📋 View Records** – live search, status filter and CSV download, with the exact five database columns shown.
-- **✏️ Manage Tickets** – update and delete tickets through the API (complete CRUD as required by the assessment brief).
-- **🔥 Most Common Issue Type** – also shows a bar chart of all issue types, computed with SQL `GROUP BY`.
-- Custom CSS theme, gradient hero, status badges, empty states and toast feedback — no extra UI library is used.
+- **Dashboard** – five clickable KPI cards (Total / Open / Assigned / Closed / Top Issue), a live status donut with legend, a ranked issue-volume panel, and a compact Recent Tickets table.
+- **Tickets** – status filter buttons, issue-type filter, live search, CSV download and the exact five database columns in a clean table.
+- **Manage a ticket** – edit/delete controls inside the Tickets screen, through the API (complete CRUD as required by the assessment brief).
+- **New ticket** – focused two-column form; on success the app shows a confirmation and returns to the refreshed ticket list.
+- Navigation and deep-links use native Streamlit buttons with URL query parameters (`?view=...&status=...&issue=...`), because Streamlit intercepts plain HTML anchors.
+- Restrained enterprise styling: neutral surfaces, one accent colour, status chips and clear empty states — no extra UI library.
 
 ## 10. Project Structure
 
@@ -195,13 +198,12 @@ the real `helpdesk.db` is untouched.
 
 Manual check in the browser:
 
-1. Add a ticket with Status = Open, then another with Status = Assigned and one with Closed.
-2. **📋 View Records** – confirm all five columns are shown; try the search box, status filter and CSV download.
-3. **🔢 Total Tickets Raised** – confirm the count matches.
-4. **🔥 Most Common Issue Type** – add several tickets with the same issue type and confirm it appears in both the metric and the chart.
-5. **📈 Status-wise Summary** – confirm Open / Assigned / Closed counts change after adding tickets.
-6. **🏠 Overview** – confirm the cards, charts and recent tickets reflect the same data.
-7. **✏️ Manage Tickets** – edit a ticket's status and delete a ticket, then re-check the statistics.
+1. **Dashboard** – confirm the KPI cards, status donut, issue bars and Recent Tickets all show live values.
+2. Click a KPI card's action button (for example **View open →**) – confirm the Tickets screen opens filtered to that status.
+3. **Tickets** – confirm all five columns are shown; try the status buttons, issue-type filter, search box and CSV download.
+4. **+ New ticket** – create a ticket; confirm the success banner appears, the new row is shown, and the counts update.
+5. Add several tickets with the same issue type and confirm it becomes/stays the Top Issue on the dashboard.
+6. Open **Manage a ticket** on the Tickets screen – edit a status and delete a ticket, then re-check the dashboard.
 
 ## 17. Demo Data
 
@@ -222,7 +224,8 @@ python seed_demo.py            # adds samples only when the table is empty
 python seed_demo.py --force    # adds samples even if tickets already exist
 ```
 
-You can delete individual tickets from **✏️ Manage Tickets**, or start fresh by
-deleting `helpdesk.db` (the app recreates it automatically).
+You can delete individual tickets from **Manage a ticket** on the Tickets
+screen, or start fresh by deleting `helpdesk.db` (the app recreates it
+automatically).
 
 A record of the AI prompts used and the errors fixed is kept in `prompts_log.md`.

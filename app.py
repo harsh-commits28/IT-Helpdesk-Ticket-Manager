@@ -3,14 +3,18 @@ app.py
 ======
 Streamlit frontend for the IT Helpdesk Ticket Manager.
 
-This file contains NO direct database access. It only talks to the
-Flask REST API (api.py) over HTTP. A Flask server is started
-automatically in a background thread when the app is launched with::
+This module is presentation-only. It never touches SQLite directly: every
+record and statistic is read from the Flask REST API (api.py) over HTTP.
 
-    streamlit run app.py
+The interface is organised as a small internal product:
 
-Alternatively, run ``python api.py`` in a separate terminal first; the
-frontend will detect the running API and reuse it.
+    Dashboard  ->  live KPIs, status and issue analytics, recent tickets
+    Tickets    ->  searchable / filterable "All Tickets" record view
+    New ticket ->  focused create form
+
+Navigation uses Streamlit buttons that update URL query parameters. This
+keeps dashboard metrics able to deep-link into a filtered ticket list while
+staying fully native (Streamlit intercepts plain HTML anchors).
 """
 
 import html
@@ -18,7 +22,6 @@ import threading
 import time
 from datetime import date
 
-import pandas as pd
 import requests
 import streamlit as st
 
@@ -30,131 +33,130 @@ STUDENT = "HARSH VARDHAN CHAUHAN"
 USN = "1BY25CS123"
 
 st.set_page_config(
-    page_title="IT Helpdesk Ticket Manager",
+    page_title="IT Helpdesk",
     page_icon="🎫",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
+# ---------------------------------------------------------------------------
+# Design system - neutral, enterprise, single accent colour
+# ---------------------------------------------------------------------------
 CUSTOM_CSS = """
 <style>
-:root {
-  --ink: #0f172a;
-  --muted: #64748b;
-  --blue: #3b82f6;
-  --amber: #f59e0b;
-  --green: #10b981;
+:root{
+  --bg:#f5f7fa; --surface:#ffffff; --line:#e4e8ee; --ink:#101828;
+  --muted:#667085; --accent:#1d4ed8; --accent-soft:#eef2ff;
+  --open:#2563eb; --assigned:#b45309; --closed:#047857;
 }
-.stApp {
-  background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 55%, #fdf2f8 100%);
+*{box-sizing:border-box;}
+.stApp{background:var(--bg);}
+.block-container{padding:0 2.4rem 3rem!important;max-width:1440px;}
+[data-testid="stSidebar"],[data-testid="stToolbar"]{display:none!important;}
+[data-testid="stHeader"]{height:0!important;min-height:0!important;background:transparent!important;}
+h1,h2,h3{color:var(--ink);margin:0;}
+
+/* brand bar */
+.topbar{
+  display:flex;align-items:center;gap:.7rem;
+  background:#101828;padding:.8rem 1.4rem;margin:0 -2.4rem 1rem;
+  border-bottom:1px solid #1d2939;
 }
-.block-container { padding: 2.2rem 3rem 3rem; max-width: 1280px; }
-[data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #0b1220 0%, #172554 100%);
+.brand{display:flex;align-items:center;gap:.7rem;}
+.brand .logo{
+  display:grid;place-items:center;width:30px;height:30px;border-radius:7px;
+  background:#2563eb;color:#fff;font-size:.72rem;font-weight:800;
 }
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] span,
-[data-testid="stSidebar"] label { color: #e2e8f0 !important; }
-[data-testid="stSidebar"] .stRadio label {
-  padding: .55rem .8rem;
-  border-radius: 10px;
-  font-weight: 600;
+.brand-name{color:#fff;font-weight:700;letter-spacing:.06em;font-size:.9rem;}
+.brand-name small{display:block;color:#98a2b3;font-size:.68rem;font-weight:500;letter-spacing:0;margin-top:1px}
+.brand-meta{margin-left:auto;color:#98a2b3;font-size:.72rem;}
+
+/* buttons as navigation / chips */
+div.stButton > button{
+  border-radius:8px;font-weight:700;font-size:.82rem;
+  border:1px solid var(--line);background:#fff;color:var(--ink);
+  padding:.45rem .7rem;
 }
-[data-testid="stSidebar"] .stRadio label:hover { background: rgba(255,255,255,.08); }
-.side-brand {
-  background: rgba(255,255,255,.08);
-  border: 1px solid rgba(255,255,255,.16);
-  border-radius: 14px;
-  padding: .9rem 1rem;
-  margin-bottom: 1.2rem;
+div.stButton > button:hover{border-color:#b9c6d8;background:#f8fafc;}
+div.stButton > button[kind="primary"]{
+  background:var(--accent);border-color:var(--accent);color:#fff;
 }
-.side-brand b { color: #fff; font-size: 1rem; }
-.side-brand small { color: #bfdbfe; font-size: .75rem; }
-.hero {
-  display: flex;
-  align-items: center;
-  gap: 1.1rem;
-  padding: 1.4rem 1.6rem;
-  border-radius: 18px;
-  background: linear-gradient(120deg, #1d4ed8, #7c3aed);
-  color: #fff;
-  box-shadow: 0 12px 30px rgba(29,78,216,.25);
-  margin-bottom: 1.5rem;
+div.stButton > button[kind="primary"]:hover{background:#1d4ed8;border-color:#1d4ed8;}
+
+/* page heading */
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin:.6rem 0 1.3rem;}
+.eyebrow{color:var(--accent);font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:.35rem;}
+.pagehead h1{font-size:1.85rem;letter-spacing:-.02em;}
+.pagehead p{color:var(--muted);font-size:.92rem;margin:.35rem 0 0;}
+.asof{color:var(--muted);font-size:.75rem;white-space:nowrap;}
+.asof b{color:var(--ink);}
+
+/* kpi cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.9rem;margin-bottom:1.4rem;}
+@media(max-width:1150px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:780px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+.kpi{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;
+  padding:1rem 1.1rem .8rem;min-height:158px;
+  box-shadow:0 1px 2px rgba(16,24,40,.04);
 }
-.hero-icon { font-size: 2.6rem; line-height: 1; }
-.hero-title { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; }
-.hero-sub { color: #dbeafe; font-size: .95rem; margin-top: .2rem; }
-.hero-badge {
-  margin-left: auto;
-  background: rgba(255,255,255,.18);
-  border: 1px solid rgba(255,255,255,.35);
-  padding: .45rem .8rem;
-  border-radius: 999px;
-  font-size: .8rem;
-  font-weight: 700;
-}
-.mcard {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-left: 5px solid var(--blue);
-  border-radius: 14px;
-  padding: 1.1rem 1.2rem;
-  box-shadow: 0 6px 18px rgba(15,23,42,.06);
-  height: 100%;
-  min-height: 175px;
-}
-.mcard-icon { font-size: 1.3rem; }
-.mcard-label {
-  color: var(--muted);
-  font-size: .78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-  margin-top: .35rem;
-}
-.mcard-value { font-size: 1.5rem; font-weight: 800; margin: .2rem 0; word-break: break-word; }
-.mcard-sub { color: var(--muted); font-size: .8rem; }
-.badge { display: inline-block; padding: .25rem .65rem; border-radius: 999px; font-size: .78rem; font-weight: 700; }
-.badge-open { background: #dbeafe; color: #1d4ed8; }
-.badge-assigned { background: #fef3c7; color: #b45309; }
-.badge-closed { background: #d1fae5; color: #047857; }
-.donut {
-  width: 170px; height: 170px; border-radius: 50%;
-  display: grid; place-items: center; margin: 0 auto;
-}
-.donut-hole {
-  width: 120px; height: 120px; background: #fff; border-radius: 50%;
-  display: grid; place-items: center; text-align: center;
-  box-shadow: inset 0 0 0 1px #e2e8f0;
-}
-.donut-value { font-size: 2rem; font-weight: 800; color: var(--ink); line-height: 1; }
-.donut-label { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-.section-title { font-size: 1.2rem; font-weight: 800; color: var(--ink); margin: 1.4rem 0 .8rem; }
-.empty-state {
-  background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px;
-  padding: 2rem; text-align: center; color: var(--muted);
-}
-.ticket-table {
-  width: 100%; border-collapse: collapse; background: #fff;
-  border-radius: 12px; overflow: hidden;
-  box-shadow: 0 6px 18px rgba(15,23,42,.06);
-}
-.ticket-table th {
-  background: #f1f5f9; color: #475569; font-size: .75rem;
-  text-transform: uppercase; letter-spacing: .05em; text-align: left;
-  padding: .7rem .9rem;
-}
-.ticket-table td { padding: .7rem .9rem; border-top: 1px solid #eef2f7; font-size: .9rem; }
-.footer {
-  margin-top: 2.5rem; text-align: center; color: var(--muted);
-  font-size: .8rem; border-top: 1px solid #e2e8f0; padding-top: 1rem;
-}
-div.stButton > button { border-radius: 10px; font-weight: 700; }
-[data-testid="stMetric"] {
-  background: #fff; border: 1px solid #e2e8f0;
-  border-radius: 12px; padding: .8rem 1rem;
-}
-.stVegaLiteChart svg { background-color: transparent !important; }
+.kpi .label{color:var(--muted);font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;}
+.kpi .value{font-size:2.1rem;font-weight:700;letter-spacing:-.03em;margin:.4rem 0 .25rem;color:var(--ink);}
+.kpi .value.small{font-size:1.25rem;line-height:1.3;}
+.kpi .sub{color:var(--muted);font-size:.75rem;margin-bottom:.55rem;}
+.kpi.accent-open{border-top:3px solid var(--open);}
+.kpi.accent-assigned{border-top:3px solid var(--assigned);}
+.kpi.accent-closed{border-top:3px solid var(--closed);}
+.kpi.accent-total{border-top:3px solid var(--accent);}
+.kpi.accent-issue{border-top:3px solid #7c3aed;}
+
+/* panels */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:1.1rem 1.25rem;box-shadow:0 1px 2px rgba(16,24,40,.04);height:100%;}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+.panel-head h2{font-size:.95rem;font-weight:700;}
+.panel-head span{color:var(--muted);font-size:.75rem;}
+.status-body{display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;}
+.donut{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;flex:none;}
+.donut-hole{width:104px;height:104px;background:#fff;border-radius:50%;display:grid;place-items:center;text-align:center;box-shadow:inset 0 0 0 1px var(--line);}
+.donut-value{font-size:1.8rem;font-weight:700;color:var(--ink);line-height:1;}
+.donut-label{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+.status-list{flex:1;min-width:180px;}
+.status-row{display:flex;align-items:center;gap:.6rem;padding:.42rem .1rem;border-bottom:1px solid #f0f2f5;color:var(--ink);font-size:.85rem;}
+.status-row:last-child{border-bottom:0;}
+.status-row b{margin-left:auto;font-size:.95rem;}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;}
+.dot.open{background:var(--open);} .dot.assigned{background:var(--assigned);} .dot.closed{background:var(--closed);}
+.issue-row{display:block;padding:.42rem .15rem;border-radius:6px;}
+.issue-top{display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.35rem;color:var(--ink);}
+.issue-top b{font-size:.8rem;}
+.bar{height:6px;background:#eef1f5;border-radius:99px;overflow:hidden;}
+.fill{height:100%;background:var(--accent);border-radius:99px;}
+.issue-row:nth-child(1) .fill{background:#2563eb;}
+.issue-row:nth-child(2) .fill{background:#6366f1;}
+.issue-row:nth-child(3) .fill{background:#818cf8;}
+.quick-label{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin:.9rem 0 .45rem;}
+
+/* tables */
+.table-wrap{overflow-x:auto;}
+.tickets-table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:620px;}
+.tickets-table th{text-align:left;color:var(--muted);font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;padding:.6rem .7rem;border-bottom:1px solid var(--line);}
+.tickets-table td{padding:.65rem .7rem;border-bottom:1px solid #f0f2f5;white-space:nowrap;}
+.tickets-table tr:last-child td{border-bottom:0;}
+.tickets-table tbody tr:hover{background:#f8fafc;}
+.tid{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;}
+.chip{display:inline-block;padding:.2rem .55rem;border-radius:99px;font-size:.72rem;font-weight:700;}
+.chip.open{background:#eff4ff;color:#1d4ed8;}
+.chip.assigned{background:#fef4e6;color:#b45309;}
+.chip.closed{background:#e9f7ef;color:#047857;}
+
+.result-line{color:var(--muted);font-size:.8rem;margin:.4rem 0 .7rem;}
+.result-line b{color:var(--ink);}
+.empty{background:var(--surface);border:1px dashed #cbd5e1;border-radius:12px;padding:2.4rem;text-align:center;}
+.empty h3{font-size:1.05rem;margin-bottom:.4rem;}
+.empty p{color:var(--muted);font-size:.88rem;margin:0 0 1rem;}
+.footnote{color:#98a2b3;font-size:.72rem;text-align:center;margin-top:2rem;border-top:1px solid var(--line);padding-top:1rem;}
+.stMarkdown a.anchor-link,.stMarkdown h1 a,.stMarkdown h2 a{display:none!important;}
+[data-testid="stMetric"]{background:#fff;border:1px solid var(--line);border-radius:10px;padding:.7rem 1rem;}
 </style>
 """
 
@@ -162,7 +164,7 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
-# API plumbing
+# API plumbing (unchanged behaviour)
 # ---------------------------------------------------------------------------
 def _health():
     try:
@@ -176,7 +178,6 @@ def _run_api():
 
 
 def ensure_api_running():
-    """Start the Flask API in a background thread if it is not already up."""
     if _health():
         return
     if not st.session_state.get("_api_started"):
@@ -189,435 +190,458 @@ def ensure_api_running():
 
 
 def api_request(method, path, payload=None):
-    url = f"{API_BASE}{path}"
     try:
         if method == "GET":
-            response = requests.get(url, timeout=5)
+            response = requests.get(f"{API_BASE}{path}", timeout=5)
         elif method == "POST":
-            response = requests.post(url, json=payload, timeout=5)
+            response = requests.post(f"{API_BASE}{path}", json=payload, timeout=5)
         elif method == "PUT":
-            response = requests.put(url, json=payload, timeout=5)
+            response = requests.put(f"{API_BASE}{path}", json=payload, timeout=5)
         else:
-            response = requests.delete(url, timeout=5)
+            response = requests.delete(f"{API_BASE}{path}", timeout=5)
         return response.json()
     except requests.RequestException as exc:
         st.error(f"Could not reach the API: {exc}")
         return None
 
 
+ensure_api_running()
+
+
 # ---------------------------------------------------------------------------
-# Presentation helpers
+# Navigation and presentation helpers
 # ---------------------------------------------------------------------------
-def hero(subtitle="College IT requests, tracked and organized."):
+def goto(target, status=None, issue=None):
+    """Native navigation: update query params; Streamlit reruns after the click."""
+    st.query_params.clear()
+    st.query_params["view"] = target
+    if status:
+        st.query_params["status"] = status
+    if issue:
+        st.query_params["issue"] = issue
+
+
+def load_data():
+    tickets = api_request("GET", "/tickets") or {}
+    summary = api_request("GET", "/stats/status-summary") or {}
+    common = api_request("GET", "/stats/most-common-issue") or {}
+    distribution = api_request("GET", "/stats/issue-distribution") or {}
+    rows = tickets.get("tickets", [])
+    return {
+        "tickets": rows,
+        "summary": summary.get("summary", {}),
+        "total": len(rows),
+        "issue": common.get("issue_type"),
+        "issue_count": common.get("count", 0),
+        "distribution": distribution.get("distribution", []),
+    }
+
+
+def brand_bar():
     st.markdown(
-        f"""
-        <div class="hero">
-          <div class="hero-icon">🎫</div>
-          <div>
-            <div class="hero-title">IT Helpdesk Ticket Manager</div>
-            <div class="hero-sub">{subtitle}</div>
-          </div>
-          <div class="hero-badge">USN {USN}</div>
-        </div>
-        """,
+        '<div class="topbar">'
+        '<div class="brand"><span class="logo">IT</span>'
+        '<span class="brand-name">IT HELPDESK<small>Campus Support Desk</small></span></div>'
+        f'<span class="brand-meta">{STUDENT} · {USN}</span></div>',
         unsafe_allow_html=True,
     )
 
 
-def footer():
+def nav_bar(view):
+    a, b, c, d = st.columns([1, 1, 1, 1.4])
+    with a:
+        st.button(
+            ("• Dashboard" if view == "dashboard" else "Dashboard"),
+            on_click=goto, args=("dashboard",),
+            use_container_width=True, key="nav_dashboard",
+        )
+    with b:
+        st.button(
+            ("• Tickets" if view == "tickets" else "Tickets"),
+            on_click=goto, args=("tickets",),
+            use_container_width=True, key="nav_tickets",
+        )
+    with c:
+        st.button(
+            ("• Create" if view == "create" else "Create"),
+            on_click=goto, args=("create",),
+            use_container_width=True, key="nav_create",
+        )
+    with d:
+        st.button(
+            "+ New ticket", on_click=goto, args=("create",),
+            use_container_width=True, type="primary", key="nav_new",
+        )
+
+
+def page_head(eyebrow, title, subtitle, asof=""):
     st.markdown(
-        f'<div class="footer">IT Helpdesk Ticket Manager · {STUDENT} · {USN} · '
-        '1BCSK307 – AI Assisted Software Development</div>',
+        f'<div class="pagehead"><div>'
+        f'<div class="eyebrow">{html.escape(eyebrow)}</div>'
+        f"<h1>{html.escape(title)}</h1>"
+        f"<p>{html.escape(subtitle)}</p></div>"
+        f'<div class="asof">{asof}</div></div>',
         unsafe_allow_html=True,
     )
 
 
-def metric_card(icon, label, value, accent, sub=""):
+def footnote():
     st.markdown(
-        f"""
-        <div class="mcard" style="border-left-color:{accent}">
-          <div class="mcard-icon">{icon}</div>
-          <div class="mcard-label">{html.escape(str(label))}</div>
-          <div class="mcard-value" style="color:{accent}">{html.escape(str(value))}</div>
-          <div class="mcard-sub">{html.escape(str(sub))}</div>
-        </div>
-        """,
+        f'<div class="footnote">IT Helpdesk · {STUDENT} · {USN} · '
+        "1BCSK307 – AI Assisted Software Development</div>",
         unsafe_allow_html=True,
     )
 
 
-def status_badge(status):
-    css = {
-        "Open": "badge-open",
-        "Assigned": "badge-assigned",
-        "Closed": "badge-closed",
-    }.get(status, "badge-open")
-    return f'<span class="badge {css}">{html.escape(str(status))}</span>'
+def show_flash():
+    message = st.session_state.pop("flash", None)
+    if message:
+        st.success(message)
 
 
-def donut(summary, total):
-    if total == 0:
-        gradient = "#e2e8f0 0 100%"
-    else:
+def donut_html(summary, total):
+    if total:
         a = summary.get("Open", 0) / total * 100
         b = summary.get("Assigned", 0) / total * 100
         gradient = (
-            f"conic-gradient(#3b82f6 0 {a}%, "
-            f"#f59e0b {a}% {a + b}%, "
-            f"#10b981 {a + b}% 100%)"
+            f"conic-gradient(var(--open) 0 {a}%, "
+            f"var(--assigned) {a}% {a + b}%, "
+            f"var(--closed) {a + b}% 100%)"
         )
-    st.markdown(
-        f"""
-        <div class="donut" style="background:{gradient}">
-          <div class="donut-hole">
-            <div>
-              <div class="donut-value">{total}</div>
-              <div class="donut-label">Tickets</div>
-            </div>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    else:
+        gradient = "conic-gradient(#e4e8ee 0 100%)"
+    return (
+        f'<div class="donut" style="background:{gradient}">'
+        '<div class="donut-hole"><div>'
+        f'<div class="donut-value">{total}</div>'
+        '<div class="donut-label">Tickets</div>'
+        "</div></div></div>"
     )
 
 
-def ticket_table(rows):
-    header = (
-        "<tr><th>Ticket</th><th>Raised By</th><th>Issue Type</th>"
-        "<th>Raised Date</th><th>Status</th></tr>"
+def status_legend(summary):
+    return "".join(
+        f'<div class="status-row"><span class="dot {s.lower()}"></span>'
+        f"<span>{s}</span><b>{summary.get(s, 0)}</b></div>"
+        for s in STATUSES
+    )
+
+
+def issue_bars(distribution):
+    rows = distribution[:6]
+    max_count = max((d["count"] for d in rows), default=1) or 1
+    return "".join(
+        '<div class="issue-row">'
+        f'<div class="issue-top"><span>{html.escape(d["issue_type"])}</span>'
+        f"<b>{d['count']}</b></div>"
+        f'<div class="bar"><div class="fill" style="width:{d["count"] / max_count * 100:.0f}%"></div></div>'
+        "</div>"
+        for d in rows
+    )
+
+
+def ticket_table_html(rows):
+    if not rows:
+        return (
+            '<div class="empty"><h3>No tickets found</h3>'
+            "<p>Try changing your search or filters.</p></div>"
+        )
+    head = (
+        "<thead><tr><th>Ticket</th><th>Raised By</th><th>Issue Type</th>"
+        "<th>Raised Date</th><th>Status</th></tr></thead>"
     )
     body = "".join(
         "<tr>"
-        f"<td>#{r['ticket_id']}</td>"
+        f'<td class="tid">#{r["ticket_id"]}</td>'
         f"<td>{html.escape(str(r['raised_by']))}</td>"
         f"<td>{html.escape(str(r['issue_type']))}</td>"
         f"<td>{html.escape(str(r['raised_date']))}</td>"
-        f"<td>{status_badge(r['status'])}</td>"
+        f'<td><span class="chip {str(r["status"]).lower()}">{html.escape(str(r["status"]))}</span></td>'
         "</tr>"
         for r in rows
     )
-    st.markdown(
-        f'<table class="ticket-table">{header}{body}</table>',
-        unsafe_allow_html=True,
-    )
-
-
-def empty_state(message):
-    st.markdown(
-        f'<div class="empty-state">🎉 {html.escape(message)}</div>',
-        unsafe_allow_html=True,
+    return (
+        '<div class="table-wrap"><table class="tickets-table">'
+        f"{head}<tbody>{body}</tbody></table></div>"
     )
 
 
 # ---------------------------------------------------------------------------
-# Startup and layout
+# Routing
 # ---------------------------------------------------------------------------
-ensure_api_running()
+params = st.query_params
+view = params.get("view", "dashboard")
+if view not in ("dashboard", "tickets", "create"):
+    view = "dashboard"
 
-st.sidebar.markdown(
-    '<div class="side-brand"><b>🎫 Helpdesk Portal</b><br>'
-    f'<small>{STUDENT} · {USN}</small></div>',
-    unsafe_allow_html=True,
-)
+data = load_data()
+tickets = data["tickets"]
+summary = data["summary"]
+total = data["total"]
 
-page = st.sidebar.radio(
-    "Navigation",
-    [
-        "🏠 Overview",
-        "➕ Add Record",
-        "📋 View Records",
-        "✏️ Manage Tickets",
-        "🔢 Total Tickets Raised",
-        "🔥 Most Common Issue Type",
-        "📈 Status-wise Summary",
-    ],
-)
+brand_bar()
+nav_bar(view)
+show_flash()
 
 
 # ---------------------------------------------------------------------------
-# Overview
+# Dashboard
 # ---------------------------------------------------------------------------
-if page == "🏠 Overview":
-    hero("Everything your IT team needs, in one view.")
-    total_data = api_request("GET", "/stats/total") or {}
-    common_data = api_request("GET", "/stats/most-common-issue") or {}
-    summary_data = api_request("GET", "/stats/status-summary") or {}
-    tickets_data = api_request("GET", "/tickets") or {}
+if view == "dashboard":
+    page_head(
+        "Overview", "IT Helpdesk",
+        "Track, manage and resolve campus IT support requests.",
+        f"<b>{total}</b> tickets in <b>helpdesk.db</b>",
+    )
 
-    total = total_data.get("total_tickets", 0)
-    issue = common_data.get("issue_type")
-    issue_count = common_data.get("count", 0)
-    summary = summary_data.get("summary", {})
-    tickets = tickets_data.get("tickets", [])
-
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        metric_card("🎟️", "Total Tickets Raised", total, "#2563eb", "Live from helpdesk.db")
-    with c2:
-        metric_card(
-            "🔥", "Most Common Issue", issue or "—", "#7c3aed",
-            f"{issue_count} ticket(s)" if issue else "No tickets yet",
-        )
-    with c3:
-        metric_card("🟦", "Open Tickets", summary.get("Open", 0), "#2563eb", "Need attention")
-
-    st.markdown('<div class="section-title">📊 Status breakdown</div>', unsafe_allow_html=True)
-    left, right = st.columns([2, 1])
-    with left:
-        status_df = pd.DataFrame(
-            {"Status": STATUSES,
-             "Tickets": [summary.get(s, 0) for s in STATUSES]}
-        ).set_index("Status")
-        st.bar_chart(status_df, color="#6366f1", height=260)
-    with right:
-        donut(summary, total)
+    if total == 0:
         st.markdown(
-            "<div style='text-align:center'>"
-            f"{status_badge('Open')} {summary.get('Open', 0)} &nbsp; "
-            f"{status_badge('Assigned')} {summary.get('Assigned', 0)} &nbsp; "
-            f"{status_badge('Closed')} {summary.get('Closed', 0)}"
-            "</div>",
+            '<div class="empty"><h3>No tickets yet</h3>'
+            "<p>Create your first helpdesk ticket to start tracking support requests.</p></div>",
             unsafe_allow_html=True,
         )
-
-    st.markdown('<div class="section-title">🕒 Recent tickets</div>', unsafe_allow_html=True)
-    if tickets:
-        ticket_table(list(reversed(tickets))[:5])
+        st.button("+ Create Ticket", on_click=goto, args=("create",), type="primary")
     else:
-        empty_state("No tickets yet — add your first one from the Add Record page.")
-
-
-# ---------------------------------------------------------------------------
-# Add Record
-# ---------------------------------------------------------------------------
-elif page == "➕ Add Record":
-    hero("Raise a new ticket for the IT team.")
-    st.markdown('<div class="section-title">Ticket details</div>', unsafe_allow_html=True)
-
-    with st.container(border=True):
-        with st.form("add_ticket_form", clear_on_submit=True):
-            col1, col2 = st.columns(2)
-            with col1:
-                raised_by = st.text_input("Raised By", placeholder="e.g. Ananya")
-                issue_type = st.text_input("Issue Type", placeholder="e.g. Wi-Fi issue")
-            with col2:
-                raised_date = st.date_input("Raised Date", value=date.today())
-                status = st.selectbox("Status", STATUSES)
-            submitted = st.form_submit_button("➕ Add Ticket", type="primary", width="stretch")
-
-        st.caption("Examples: Wi-Fi issue · Software install · Printer issue")
-
-    if submitted:
-        if not raised_by.strip():
-            st.error("Raised By must not be empty.")
-        elif not issue_type.strip():
-            st.error("Issue Type must not be empty.")
-        else:
-            result = api_request(
-                "POST",
-                "/tickets",
-                {
-                    "raised_by": raised_by.strip(),
-                    "issue_type": issue_type.strip(),
-                    "raised_date": raised_date.isoformat(),
-                    "status": status,
-                },
-            )
-            if result and result.get("success"):
-                st.toast("Ticket added successfully!")
-                st.success(result.get("message", "Ticket added successfully."))
-                st.write(f"**Ticket ID:** #{result['ticket']['ticket_id']}")
-            elif result:
-                st.error(result.get("error", "Invalid input."))
-
-
-# ---------------------------------------------------------------------------
-# View Records
-# ---------------------------------------------------------------------------
-elif page == "📋 View Records":
-    hero("Browse every ticket stored in the database.")
-    data = api_request("GET", "/tickets") or {}
-    tickets = data.get("tickets", [])
-
-    if not tickets:
-        empty_state("No tickets yet — add your first one from the Add Record page.")
-    else:
-        col1, col2 = st.columns([3, 1])
-        with col1:
-            query = st.text_input("🔍 Search tickets", placeholder="Name, issue, date or status")
-        with col2:
-            status_filter = st.selectbox("Filter by status", ["All"] + STATUSES)
-
-        filtered = [
-            t for t in tickets
-            if (status_filter == "All" or t["status"] == status_filter)
-            and (not query or query.lower() in " ".join(str(v) for v in t.values()).lower())
+        kpis = [
+            ("accent-total", "Total Tickets", total, "", "All recorded requests", "View all", "dashboard_tickets", ("tickets", None, None)),
+            ("accent-open", "Open", summary.get("Open", 0), "", "Awaiting action", "View open", "kpi_open", ("tickets", "Open", None)),
+            ("accent-assigned", "Assigned", summary.get("Assigned", 0), "", "In progress", "View assigned", "kpi_assigned", ("tickets", "Assigned", None)),
+            ("accent-closed", "Closed", summary.get("Closed", 0), "", "Resolved requests", "View closed", "kpi_closed", ("tickets", "Closed", None)),
+            ("accent-issue", "Top Issue", data["issue"] or "—", "small" if data["issue"] else "", f"{data['issue_count']} ticket(s)", "View tickets", "kpi_issue", ("tickets", None, data["issue"])),
         ]
+        cols = st.columns(5)
+        for col, (accent, label, value, value_cls, sub, action, key, args) in zip(cols, kpis):
+            with col:
+                st.markdown(
+                    f'<div class="kpi {accent}">'
+                    f'<div class="label">{html.escape(label)}</div>'
+                    f'<div class="value {value_cls}">{html.escape(str(value))}</div>'
+                    f'<div class="sub">{html.escape(str(sub))}</div></div>',
+                    unsafe_allow_html=True,
+                )
+                st.button(
+                    f"{action} →", on_click=goto, args=args,
+                    use_container_width=True, key=key,
+                )
+
+        left, right = st.columns([1, 1], gap="medium")
+        with left:
+            st.markdown(
+                '<div class="panel"><div class="panel-head">'
+                "<h2>Ticket Status</h2><span>Live distribution</span></div>"
+                '<div class="status-body">'
+                f"{donut_html(summary, total)}"
+                f'<div class="status-list">{status_legend(summary)}</div>'
+                "</div></div>",
+                unsafe_allow_html=True,
+            )
+            st.markdown('<div class="quick-label">Filter tickets</div>', unsafe_allow_html=True)
+            fcols = st.columns(3)
+            for col, s in zip(fcols, STATUSES):
+                with col:
+                    st.button(
+                        f"{s} ({summary.get(s, 0)})",
+                        on_click=goto, args=("tickets", s),
+                        use_container_width=True, key=f"quick_{s}",
+                    )
+        with right:
+            st.markdown(
+                '<div class="panel"><div class="panel-head">'
+                "<h2>Common Issues</h2><span>By ticket volume</span></div>"
+                f"{issue_bars(data['distribution'])}</div>",
+                unsafe_allow_html=True,
+            )
+            if data["issue"]:
+                st.button(
+                    f"View {data['issue']} tickets →",
+                    on_click=goto, args=("tickets", None, data["issue"]),
+                    use_container_width=True, key="quick_issue",
+                )
 
         st.markdown(
-            '<div class="section-title">📋 Tickets '
-            f'({len(filtered)} of {len(tickets)})</div>',
+            '<div class="panel" style="margin-top:1rem">'
+            '<div class="panel-head"><h2>Recent Tickets</h2>'
+            "<span>Newest first</span></div>"
+            f"{ticket_table_html(list(reversed(tickets))[:6])}</div>",
             unsafe_allow_html=True,
         )
-        if filtered:
-            df = pd.DataFrame(filtered)
-            st.dataframe(
-                df,
-                hide_index=True,
-                width="stretch",
-                column_config={
-                    "ticket_id": st.column_config.NumberColumn("ticket_id", width=90),
-                    "raised_by": st.column_config.TextColumn("raised_by", width=130),
-                    "issue_type": st.column_config.TextColumn("issue_type", width=150),
-                    "raised_date": st.column_config.TextColumn("raised_date", width=125),
-                    "status": st.column_config.TextColumn("status", width=95),
-                },
+        st.button(
+            "View all tickets →", on_click=goto, args=("tickets",),
+            key="view_all_dashboard",
+        )
+
+
+# ---------------------------------------------------------------------------
+# Tickets (the "View Records" requirement, presented as All Tickets)
+# ---------------------------------------------------------------------------
+elif view == "tickets":
+    page_head(
+        "Ticket Management", "All Tickets",
+        "Search and filter the complete helpdesk queue.",
+        f"<b>{total}</b> total tickets",
+    )
+
+    status_param = params.get("status", "All")
+    if status_param not in STATUSES:
+        status_param = "All"
+
+    filters = ["All"] + STATUSES
+    fcols = st.columns(4)
+    for col, s in zip(fcols, filters):
+        with col:
+            label = s if s == "All" else f"{s} ({summary.get(s, 0)})"
+            st.button(
+                label,
+                on_click=goto,
+                args=("tickets", None if s == "All" else s),
+                use_container_width=True,
+                key=f"filter_{s}",
+                type="primary" if status_param == s else "secondary",
             )
-            st.download_button(
-                "⬇️ Download CSV",
-                data=df.to_csv(index=False).encode("utf-8"),
-                file_name="tickets.csv",
-                mime="text/csv",
-            )
+
+    search_col, issue_col = st.columns([2, 1])
+    with search_col:
+        query = st.text_input("Search tickets", placeholder="Ticket ID, name, issue or date", key="ticket_search")
+    with issue_col:
+        issue_options = ["All issues"] + [d["issue_type"] for d in data["distribution"]]
+        initial_issue = params.get("issue")
+        issue_index = issue_options.index(initial_issue) if initial_issue in issue_options else 0
+        selected_issue = st.selectbox(
+            "Issue type", issue_options, index=issue_index, key=f"issue_filter_{initial_issue}"
+        )
+
+    q = query.strip().lower()
+    filtered = [
+        t for t in tickets
+        if (status_param == "All" or t["status"] == status_param)
+        and (selected_issue == "All issues" or t["issue_type"] == selected_issue)
+        and (not q or q in " ".join(str(v) for v in t.values()).lower())
+    ]
+
+    st.markdown(
+        f'<div class="result-line">Showing <b>{len(filtered)}</b> of <b>{total}</b> tickets</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f'<div class="panel">{ticket_table_html(filtered)}</div>',
+        unsafe_allow_html=True,
+    )
+
+    if filtered:
+        import pandas as pd
+        st.download_button(
+            "Download CSV",
+            data=pd.DataFrame(filtered).to_csv(index=False).encode("utf-8"),
+            file_name="tickets.csv",
+            mime="text/csv",
+        )
+
+    with st.expander("Manage a ticket — edit or delete", expanded=False):
+        if not tickets:
+            st.info("No tickets to manage yet.")
         else:
-            empty_state("No tickets match your search or filter.")
-
-
-# ---------------------------------------------------------------------------
-# Manage Tickets (CRUD through the API)
-# ---------------------------------------------------------------------------
-elif page == "✏️ Manage Tickets":
-    hero("Update or remove an existing ticket.")
-    data = api_request("GET", "/tickets") or {}
-    tickets = data.get("tickets", [])
-
-    if not tickets:
-        empty_state("No tickets to manage yet.")
-    else:
-        options = {
-            f"#{t['ticket_id']} · {t['raised_by']} · {t['issue_type']}": t
-            for t in tickets
-        }
-        choice = st.selectbox("Choose a ticket", list(options))
-        ticket = options[choice]
-        ticket_id = ticket["ticket_id"]
-
-        st.markdown('<div class="section-title">✏️ Edit ticket</div>', unsafe_allow_html=True)
-        with st.container(border=True):
+            options = {
+                f"#{t['ticket_id']} · {t['raised_by']} · {t['issue_type']}": t
+                for t in tickets
+            }
+            choice = st.selectbox("Choose a ticket", list(options))
+            ticket = options[choice]
+            tid = ticket["ticket_id"]
+            c1, c2 = st.columns(2)
             with st.form("edit_ticket_form"):
-                col1, col2 = st.columns(2)
-                with col1:
-                    new_name = st.text_input(
-                        "Raised By", value=ticket["raised_by"], key=f"name_{ticket_id}"
-                    )
-                    new_issue = st.text_input(
-                        "Issue Type", value=ticket["issue_type"], key=f"issue_{ticket_id}"
-                    )
-                with col2:
+                with c1:
+                    new_name = st.text_input("Raised By", value=ticket["raised_by"], key=f"name_{tid}")
+                    new_issue = st.text_input("Issue Type", value=ticket["issue_type"], key=f"issue_{tid}")
+                with c2:
                     new_date = st.date_input(
-                        "Raised Date",
-                        value=date.fromisoformat(ticket["raised_date"]),
-                        key=f"date_{ticket_id}",
+                        "Raised Date", value=date.fromisoformat(ticket["raised_date"]), key=f"date_{tid}"
                     )
                     new_status = st.selectbox(
-                        "Status", STATUSES,
-                        index=STATUSES.index(ticket["status"]),
-                        key=f"status_{ticket_id}",
+                        "Status", STATUSES, index=STATUSES.index(ticket["status"]), key=f"status_{tid}"
                     )
-                update = st.form_submit_button("💾 Save changes", type="primary")
+                if st.form_submit_button("Save changes", type="primary"):
+                    if not new_name.strip() or not new_issue.strip():
+                        st.error("Raised By and Issue Type must not be empty.")
+                    else:
+                        result = api_request(
+                            "PUT", f"/tickets/{tid}",
+                            {
+                                "raised_by": new_name.strip(),
+                                "issue_type": new_issue.strip(),
+                                "raised_date": new_date.isoformat(),
+                                "status": new_status,
+                            },
+                        )
+                        if result and result.get("success"):
+                            st.session_state["flash"] = result["message"]
+                            st.rerun()
+                        elif result:
+                            st.error(result.get("error", "Could not update ticket."))
 
-            if update:
-                if not new_name.strip() or not new_issue.strip():
-                    st.error("Raised By and Issue Type must not be empty.")
-                else:
-                    result = api_request(
-                        "PUT",
-                        f"/tickets/{ticket_id}",
-                        {
-                            "raised_by": new_name.strip(),
-                            "issue_type": new_issue.strip(),
-                            "raised_date": new_date.isoformat(),
-                            "status": new_status,
-                        },
-                    )
-                    if result and result.get("success"):
-                        st.toast("Ticket updated!")
-                        st.success(result["message"])
-                    elif result:
-                        st.error(result.get("error", "Could not update ticket."))
-
-        st.markdown('<div class="section-title">🗑️ Delete ticket</div>', unsafe_allow_html=True)
-        with st.container(border=True):
-            confirm = st.checkbox("Yes, I want to delete this ticket", key=f"del_{ticket_id}")
-            if st.button("Delete ticket", type="primary", disabled=not confirm):
-                result = api_request("DELETE", f"/tickets/{ticket_id}")
+            confirm = st.checkbox("Confirm deletion of this ticket", key=f"del_{tid}")
+            if st.button("Delete ticket", disabled=not confirm):
+                result = api_request("DELETE", f"/tickets/{tid}")
                 if result and result.get("success"):
-                    st.toast("Ticket deleted!")
-                    st.success(result["message"])
+                    st.session_state["flash"] = result["message"]
+                    st.rerun()
                 elif result:
                     st.error(result.get("error", "Could not delete ticket."))
 
 
 # ---------------------------------------------------------------------------
-# Feature 3 - Total Tickets Raised
+# Create ticket
 # ---------------------------------------------------------------------------
-elif page == "🔢 Total Tickets Raised":
-    hero("A live count of every ticket in the database.")
-    data = api_request("GET", "/stats/total") or {}
-    st.metric("Total Tickets Raised", data.get("total_tickets", 0))
-    st.caption("Calculated from the tickets table in helpdesk.db — not hardcoded.")
+elif view == "create":
+    page_head("New Request", "Create Ticket", "Log a campus IT support request.")
 
+    form_col, info_col = st.columns([2, 1], gap="medium")
+    with form_col:
+        with st.container(border=True):
+            with st.form("create_ticket_form", clear_on_submit=True):
+                c1, c2 = st.columns(2)
+                with c1:
+                    raised_by = st.text_input("Raised By", placeholder="Full name")
+                    issue_type = st.text_input("Issue Type", placeholder="e.g. Wi-Fi issue")
+                with c2:
+                    raised_date = st.date_input("Raised Date", value=date.today())
+                    status = st.selectbox("Status", STATUSES)
+                submitted = st.form_submit_button("Create ticket", type="primary")
 
-# ---------------------------------------------------------------------------
-# Feature 4 - Most Common Issue Type
-# ---------------------------------------------------------------------------
-elif page == "🔥 Most Common Issue Type":
-    hero("Which issue does the IT team see most often?")
-    common = api_request("GET", "/stats/most-common-issue") or {}
-    distribution = api_request("GET", "/stats/issue-distribution") or {}
-    issue, count = common.get("issue_type"), common.get("count", 0)
+            if submitted:
+                if not raised_by.strip():
+                    st.error("Raised By must not be empty.")
+                elif not issue_type.strip():
+                    st.error("Issue Type must not be empty.")
+                else:
+                    result = api_request(
+                        "POST", "/tickets",
+                        {
+                            "raised_by": raised_by.strip(),
+                            "issue_type": issue_type.strip(),
+                            "raised_date": raised_date.isoformat(),
+                            "status": status,
+                        },
+                    )
+                    if result and result.get("success"):
+                        tid = result["ticket"]["ticket_id"]
+                        st.session_state["flash"] = f"Ticket #{tid} created successfully."
+                        st.query_params.clear()
+                        st.query_params["view"] = "tickets"
+                        st.rerun()
+                    elif result:
+                        st.error(result.get("error", "Invalid input."))
 
-    st.metric("Most Common Issue Type", issue or "—")
-    if issue:
-        st.write(f"**{issue}** appears in **{count}** ticket(s).")
-    else:
-        empty_state("No tickets yet, so there is no common issue type.")
+    with info_col:
+        st.markdown(
+            '<div class="panel"><div class="panel-head"><h2>Before you submit</h2></div>'
+            '<div class="status-list">'
+            '<div class="status-row"><span>Use the requester’s full name in <b>Raised By</b>.</span></div>'
+            '<div class="status-row"><span>Be specific about the issue, e.g. <b>Wi-Fi issue</b>.</span></div>'
+            '<div class="status-row"><span><b>Open</b> – new request awaiting action.</span></div>'
+            '<div class="status-row"><span><b>Assigned</b> – handed to the IT team.</span></div>'
+            '<div class="status-row"><span><b>Closed</b> – resolved request.</span></div>'
+            "</div></div>",
+            unsafe_allow_html=True,
+        )
 
-    rows = distribution.get("distribution", [])
-    if rows:
-        st.markdown('<div class="section-title">All issue types</div>', unsafe_allow_html=True)
-        dist_df = pd.DataFrame(rows).rename(
-            columns={"issue_type": "Issue Type", "count": "Tickets"}
-        ).set_index("Issue Type")
-        st.bar_chart(dist_df, color="#8b5cf6", height=280)
-    st.caption("Calculated from the tickets table in helpdesk.db — not hardcoded.")
-
-
-# ---------------------------------------------------------------------------
-# Feature 5 - Status-wise Summary
-# ---------------------------------------------------------------------------
-elif page == "📈 Status-wise Summary":
-    hero("Where do things stand right now?")
-    data = api_request("GET", "/stats/status-summary") or {}
-    summary = data.get("summary", {})
-
-    col1, col2, col3 = st.columns(3)
-    col1.metric("🟦 Open", summary.get("Open", 0))
-    col2.metric("🟨 Assigned", summary.get("Assigned", 0))
-    col3.metric("🟩 Closed", summary.get("Closed", 0))
-
-    total = sum(summary.values())
-    st.markdown('<div class="section-title">Distribution</div>', unsafe_allow_html=True)
-    left, right = st.columns([2, 1])
-    with left:
-        status_df = pd.DataFrame(
-            {"Status": STATUSES,
-             "Tickets": [summary.get(s, 0) for s in STATUSES]}
-        ).set_index("Status")
-        st.bar_chart(status_df, color="#10b981", height=280)
-    with right:
-        donut(summary, total)
-    st.caption("Calculated from the tickets table in helpdesk.db — not hardcoded.")
-
-
-footer()
+footnote()

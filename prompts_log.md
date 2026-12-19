@@ -15,6 +15,7 @@ that appeared, and how they were fixed, as required by the assessment brief.
 6. *"Write a README covering all sixteen required documentation sections."*
 7. *"The Streamlit app looks too basic. Improve the overall visual quality and add useful features, but keep the exact database, five required features and technology stack unchanged."*
 8. *"Add an SQL-computed issue-distribution endpoint so the new chart comes from real database records, and cover it with tests."*
+9. *"The frontend looks empty with 0/0 everywhere. Add specific sample data so the demonstration looks populated, while keeping every statistic calculated from the database."*
 
 ## Errors encountered and fixes
 

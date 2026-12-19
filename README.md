@@ -101,6 +101,7 @@ IT-Helpdesk-Ticket-Manager/
 ├── .streamlit/
 │   └── config.toml   # Light theme configuration
 ├── helpdesk.db       # SQLite database (auto-created)
+├── seed_demo.py      # Loads sample tickets for the demonstration
 └── tests/
     └── test_manager.py  # Unit / API tests
 ```
@@ -201,5 +202,27 @@ Manual check in the browser:
 5. **📈 Status-wise Summary** – confirm Open / Assigned / Closed counts change after adding tickets.
 6. **🏠 Overview** – confirm the cards, charts and recent tickets reflect the same data.
 7. **✏️ Manage Tickets** – edit a ticket's status and delete a ticket, then re-check the statistics.
+
+## 17. Demo Data
+
+For the Skill Laboratory demonstration, `helpdesk.db` is preloaded with
+**15 realistic college IT tickets** (Wi-Fi issues, software installs, printer
+issues, etc.). These are ordinary records inserted through `POST /tickets`, so
+every dashboard statistic is calculated from real database rows — nothing is
+hardcoded.
+
+Current demo figures: **Total 15 · Most common: Wi-Fi issue (7) ·
+Open 6 / Assigned 5 / Closed 4**.
+
+To restore the sample set after clearing it (works with or without Streamlit
+running):
+
+```bash
+python seed_demo.py            # adds samples only when the table is empty
+python seed_demo.py --force    # adds samples even if tickets already exist
+```
+
+You can delete individual tickets from **✏️ Manage Tickets**, or start fresh by
+deleting `helpdesk.db` (the app recreates it automatically).
 
 A record of the AI prompts used and the errors fixed is kept in `prompts_log.md`.

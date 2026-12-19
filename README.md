@@ -215,13 +215,13 @@ Manual check in the browser:
 ## 17. Demo Data
 
 For the Skill Laboratory demonstration, `helpdesk.db` is preloaded with
-**15 realistic college IT tickets** (Wi-Fi issues, software installs, printer
+**45 realistic college IT tickets** (Wi-Fi issues, software installs, printer
 issues, etc.). These are ordinary records inserted through `POST /tickets`, so
 every dashboard statistic is calculated from real database rows — nothing is
 hardcoded.
 
-Current demo figures: **Total 15 · Most common: Wi-Fi issue (7) ·
-Open 6 / Assigned 5 / Closed 4**.
+Current demo figures: **Total 45 · Most common: Wi-Fi issue (14) ·
+Open 17 / Assigned 15 / Closed 13**.
 
 To restore the sample set after clearing it (works with or without Streamlit
 running):

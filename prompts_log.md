@@ -20,6 +20,7 @@ that appeared, and how they were fixed, as required by the assessment brief.
 11. *"Make the landing page much more complete and redesign it so it looks more presentable and impressive; you may change the theme. Keep the backend and assignment features intact."*
 12. *"Scan expokit.in and integrate the four most relevant patterns: a live operations banner, top-bar global search, clickable queue snapshot cards, and stronger hero CTAs."*
 13. *"The Open queue / Recently closed snapshot bars look bland, and Create and + New ticket do the same thing. Make the snapshots eye-catching and replace the Create tab with something unique and meaningful."*
+14. *"Include more data than 15 tickets, fix the misalignment under Open queue / Recently closed, add some good animation or 3D design to the landing page, and is it possible to add a login page?"*
 
 ## Errors encountered and fixes
 

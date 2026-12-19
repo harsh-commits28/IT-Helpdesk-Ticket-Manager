@@ -51,6 +51,14 @@ CUSTOM_CSS = """
   --open:#5b8cff; --assigned:#e3a13a; --closed:#3ecf8e;
 }
 *{box-sizing:border-box;}
+@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes livePulse{0%,100%{box-shadow:0 0 0 0 rgba(62,207,142,.45)}50%{box-shadow:0 0 0 6px rgba(62,207,142,0)}}
+.kpi,.panel,.snap-card,.queuestrip{animation:riseIn .5s cubic-bezier(.2,.7,.3,1) both;}
+.kpi{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;}
+.kpi:hover{transform:perspective(900px) rotateX(2deg) rotateY(-2deg) translateY(-4px);box-shadow:0 16px 30px rgba(0,0,0,.35);border-color:#3c5276;}
+.snap-card{transition:transform .2s ease,box-shadow .2s ease;}
+.snap-card:hover{transform:perspective(900px) rotateX(1.5deg) translateY(-3px);box-shadow:0 14px 26px rgba(0,0,0,.3);}
+.livedot{animation:livePulse 2.2s ease-out infinite;}
 .stApp{background:var(--bg);color:var(--ink);}
 .block-container{padding:0 2.4rem 3rem!important;max-width:1460px;}
 [data-testid="stSidebar"],[data-testid="stToolbar"]{display:none!important;}
@@ -131,8 +139,7 @@ div.stTextInput>div>div>input,div.stSelectbox>div>div{
   background:var(--surface2);border-color:var(--line);padding:.55rem .75rem;
   border-left:3px solid var(--open);
 }
-.snap-closed-marker{display:none;}
-div.stElementContainer:has(.snap-closed-marker) div.stButton>button{border-left-color:var(--closed);}
+div.stElementContainer:has(.snap-card.closed) ~ div.stElementContainer div.stButton>button{border-left-color:var(--closed);}
 .snapshot-row div.stButton>button:hover{border-color:var(--accent);background:#1b2b45;}
 
 /* hero */
@@ -350,8 +357,6 @@ def snapshot_cards(all_tickets):
                 f"<span>{html.escape(count_label)}</span></div></div></div>",
                 unsafe_allow_html=True,
             )
-            if kind == "closed":
-                st.markdown('<div class="snap-closed-marker"></div>', unsafe_allow_html=True)
             if not rows:
                 st.caption("No tickets in this view yet.")
                 continue

@@ -19,6 +19,7 @@ that appeared, and how they were fixed, as required by the assessment brief.
 10. *"Significantly improve the frontend/UI/UX. Do not rebuild the backend. Replace the sidebar-first CRUD layout with a real IT Helpdesk product: dashboard home, clickable KPI cards, status and issue analytics, recent tickets, prominent create action, and a proper All Tickets screen. Keep every value live from SQLite."*
 11. *"Make the landing page much more complete and redesign it so it looks more presentable and impressive; you may change the theme. Keep the backend and assignment features intact."*
 12. *"Scan expokit.in and integrate the four most relevant patterns: a live operations banner, top-bar global search, clickable queue snapshot cards, and stronger hero CTAs."*
+13. *"The Open queue / Recently closed snapshot bars look bland, and Create and + New ticket do the same thing. Make the snapshots eye-catching and replace the Create tab with something unique and meaningful."*
 
 ## Errors encountered and fixes
 

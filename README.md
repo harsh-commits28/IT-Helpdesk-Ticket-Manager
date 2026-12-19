@@ -90,7 +90,8 @@ and in the dashboard's clickable metric cards.
 - **Tickets** – status filter buttons, issue-type filter, live search, CSV download and the exact five database columns in a clean table.
 - **Manage a ticket** – edit/delete controls inside the Tickets screen, through the API (complete CRUD as required by the assessment brief).
 - **New ticket** – focused two-column form; on success the app shows a confirmation and returns to the refreshed ticket list.
-- Navigation and deep-links use native Streamlit buttons with URL query parameters (`?view=...&status=...&issue=...`), because Streamlit intercepts plain HTML anchors.
+- **Analytics** – a distinct top-bar screen (replacing a duplicate Create tab) with status/issue percentages, a donut, distribution bars and requests by raised date. Ticket creation is available from the single **+ New ticket** action.
+- Navigation and deep-links use native Streamlit buttons with URL query parameters (`?view=...&status=...&issue=...&q=...`), because Streamlit intercepts plain HTML anchors.
 - Restrained dark enterprise theme (configured in `.streamlit/config.toml`): deep navy surfaces, one blue accent colour, consistent status chips and clear empty states — no extra UI library.
 
 ## 10. Project Structure

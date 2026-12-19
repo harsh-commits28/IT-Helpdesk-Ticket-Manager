@@ -108,12 +108,32 @@ div.stTextInput>div>div>input,div.stSelectbox>div>div{
 .opsbanner .sep{color:#5f7699;}
 
 /* snapshot mini lists */
+.snap-card{border-radius:12px;padding:16px 18px 14px;border:1px solid var(--line);height:100%;}
+.snap-card.open{
+  background:linear-gradient(135deg,rgba(91,140,255,.13),var(--surface) 62%);
+  border-top:3px solid var(--open);
+}
+.snap-card.closed{
+  background:linear-gradient(135deg,rgba(62,207,142,.11),var(--surface) 62%);
+  border-top:3px solid var(--closed);
+}
+.snap-head{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.snap-icon{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:1.05rem;background:rgba(91,140,255,.18);}
+.snap-card.closed .snap-icon{background:rgba(62,207,142,.16);}
+.snap-title{font-size:.98rem;font-weight:750;color:var(--ink);}
+.snap-sub{font-size:.72rem;color:var(--muted);margin-top:2px;}
+.snap-count{margin-left:auto;text-align:right;font-size:1.7rem;font-weight:750;line-height:1;color:var(--open);}
+.snap-card.closed .snap-count{color:var(--closed);}
+.snap-count span{display:block;font-size:.63rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.09em;margin-top:5px;}
 .snapshot-row{margin-bottom:7px;}
 .snapshot-row div.stButton>button{
-  text-align:left;white-space:normal;font-size:.78rem;
-  background:var(--surface2);border-color:var(--line);padding:.5rem .7rem;
+  text-align:left;white-space:normal;font-size:.79rem;
+  background:var(--surface2);border-color:var(--line);padding:.55rem .75rem;
+  border-left:3px solid var(--open);
 }
-.snapshot-row div.stButton>button:hover{border-color:var(--accent);}
+.snap-closed-marker{display:none;}
+div.stElementContainer:has(.snap-closed-marker) div.stButton>button{border-left-color:var(--closed);}
+.snapshot-row div.stButton>button:hover{border-color:var(--accent);background:#1b2b45;}
 
 /* hero */
 .hero{
@@ -300,28 +320,38 @@ def ops_banner(summary, total, all_tickets):
 
 
 def snapshot_cards(all_tickets):
-    """Two compact, clickable queue snapshots driven by real records."""
-    opened = sorted(
-        (t for t in all_tickets if t["status"] == "Open"),
-        key=lambda t: (t["raised_date"], t["ticket_id"]),
-    )[:3]
-    closed = sorted(
-        (t for t in all_tickets if t["status"] == "Closed"),
-        key=lambda t: (t["raised_date"], t["ticket_id"]),
-        reverse=True,
-    )[:3]
+    """Two visually distinct, clickable queue snapshots driven by real records."""
+    open_all = [t for t in all_tickets if t["status"] == "Open"]
+    closed_all = [t for t in all_tickets if t["status"] == "Closed"]
+    opened = sorted(open_all, key=lambda t: (t["raised_date"], t["ticket_id"]))[:3]
+    closed = sorted(closed_all, key=lambda t: (t["raised_date"], t["ticket_id"]),
+                    reverse=True)[:3]
+    oldest = min((t["raised_date"] for t in open_all), default=None)
+    age = (date.today() - date.fromisoformat(oldest)).days if oldest else 0
 
-    left, right = st.columns([1, 1], gap="medium")
-    for container, title, rows, key_prefix in [
-        (left, "Open queue · oldest first", opened, "open"),
-        (right, "Recently closed", closed, "closed"),
-    ]:
-        with container:
+    cards = [
+        (open_all, opened, "open", "◷", "Open queue",
+         f"Oldest first · waiting {age} days", "open tickets"),
+        (closed_all, closed, "closed", "✓", "Recently closed",
+         "Latest resolved requests", "closed tickets"),
+    ]
+
+    snap_left, snap_right = st.columns([1, 1], gap="medium")
+    for column, (group, rows, kind, icon, title, sub, count_label) in zip(
+        [snap_left, snap_right], cards
+    ):
+        with column:
             st.markdown(
-                f'<div class="panel"><div class="panel-head"><h2>{title}</h2>'
-                f"<span>{len(rows)} shown</span></div></div>",
+                f'<div class="snap-card {kind}">'
+                f'<div class="snap-head"><span class="snap-icon">{icon}</span>'
+                f'<div><div class="snap-title">{title}</div>'
+                f'<div class="snap-sub">{html.escape(sub)}</div></div>'
+                f'<div class="snap-count">{len(group)}'
+                f"<span>{html.escape(count_label)}</span></div></div></div>",
                 unsafe_allow_html=True,
             )
+            if kind == "closed":
+                st.markdown('<div class="snap-closed-marker"></div>', unsafe_allow_html=True)
             if not rows:
                 st.caption("No tickets in this view yet.")
                 continue
@@ -335,7 +365,7 @@ def snapshot_cards(all_tickets):
                     on_click=open_ticket,
                     args=(ticket["ticket_id"], ticket["status"]),
                     use_container_width=True,
-                    key=f"snapshot_{key_prefix}_{ticket['ticket_id']}",
+                    key=f"snapshot_{kind}_{ticket['ticket_id']}",
                 )
                 st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
@@ -390,9 +420,9 @@ def nav_bar(view):
                       type="primary" if view == "tickets" else "secondary",
                       use_container_width=True, key="nav_tickets")
         with c:
-            st.button("Create", on_click=goto, args=("create",),
-                      type="primary" if view == "create" else "secondary",
-                      use_container_width=True, key="nav_create")
+            st.button("Analytics", on_click=goto, args=("analytics",),
+                      type="primary" if view == "analytics" else "secondary",
+                      use_container_width=True, key="nav_analytics")
         with d:
             st.button("+ New ticket", on_click=goto, args=("create",),
                       type="primary", use_container_width=True, key="nav_new")
@@ -536,7 +566,7 @@ def footnote():
 # ---------------------------------------------------------------------------
 params = st.query_params
 view = params.get("view", "dashboard")
-if view not in ("dashboard", "tickets", "create"):
+if view not in ("dashboard", "tickets", "analytics", "create"):
     view = "dashboard"
 
 data = load_data()
@@ -733,6 +763,88 @@ elif view == "tickets":
                     st.rerun()
                 elif result:
                     st.error(result.get("error", "Could not delete ticket."))
+
+
+# ---------------------------------------------------------------------------
+# Analytics - a distinct, data-driven view (instead of a duplicate Create tab)
+# ---------------------------------------------------------------------------
+elif view == "analytics":
+    page_head(
+        "Insights", "Analytics",
+        "Live ticket intelligence computed from the SQLite database.",
+        f"<b>{total}</b> tickets analysed",
+    )
+
+    if total == 0:
+        st.markdown(
+            '<div class="empty"><h3>Nothing to analyse yet</h3>'
+            "<p>Create a ticket and its analytics will appear here.</p></div>",
+            unsafe_allow_html=True,
+        )
+        st.button("+ New ticket", on_click=goto, args=("create",), type="primary")
+    else:
+        analytic_cards = [("total", "Total Tickets", total, "100% of queue")]
+        for s in STATUSES:
+            pct = summary.get(s, 0) / total * 100
+            analytic_cards.append((s.lower(), s, summary.get(s, 0), f"{pct:.0f}% of queue"))
+        for col, (cls, label, value, sub) in zip(st.columns(4), analytic_cards):
+            with col:
+                st.markdown(
+                    f'<div class="kpi {cls}"><div class="kpi-label">{html.escape(label)}</div>'
+                    f'<div class="kpi-value">{value}</div>'
+                    f'<div class="kpi-sub">{html.escape(sub)}</div></div>',
+                    unsafe_allow_html=True,
+                )
+
+        left, right = st.columns([1, 1], gap="medium")
+        with left:
+            st.markdown(
+                '<div class="panel"><div class="panel-head">'
+                "<h2>Status breakdown</h2><span>Live distribution</span></div>"
+                '<div class="status-body">'
+                f"{donut_html(summary, total)}"
+                f'<div class="status-list">{status_legend(summary, total)}</div>'
+                "</div></div>",
+                unsafe_allow_html=True,
+            )
+        with right:
+            max_count = max((d["count"] for d in data["distribution"]), default=1) or 1
+            st.markdown(
+                '<div class="panel"><div class="panel-head">'
+                "<h2>Issue distribution</h2><span>By volume</span></div>"
+                + "".join(
+                    '<div class="issue-row">'
+                    f'<div class="issue-top"><span>{html.escape(d["issue_type"])}</span>'
+                    f'<b>{d["count"]} · {d["count"] / total * 100:.0f}%</b></div>'
+                    f'<div class="bar"><div class="fill" style="width:{d["count"] / max_count * 100:.0f}%"></div></div>'
+                    "</div>"
+                    for d in data["distribution"]
+                )
+                + "</div>",
+                unsafe_allow_html=True,
+            )
+
+        by_date = {}
+        for t in tickets:
+            by_date[t["raised_date"]] = by_date.get(t["raised_date"], 0) + 1
+        dates = sorted(by_date.items())[-8:]
+        peak = max(by_date.values())
+        st.markdown(
+            '<div class="panel" style="margin-top:18px">'
+            '<div class="panel-head"><h2>Requests by raised date</h2>'
+            "<span>Last 8 active dates</span></div>"
+            + "".join(
+                '<div class="issue-row">'
+                f'<div class="issue-top"><span>{html.escape(str(day))}</span>'
+                f"<b>{count}</b></div>"
+                f'<div class="bar"><div class="fill" style="width:{count / peak * 100:.0f}%"></div></div>'
+                "</div>"
+                for day, count in dates
+            )
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+        st.caption("All figures are calculated from the tickets table in helpdesk.db.")
 
 
 # ---------------------------------------------------------------------------

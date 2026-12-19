@@ -7,6 +7,10 @@
 
 ---
 
+![IT Helpdesk dashboard](docs/dashboard.png)
+
+*Dashboard screenshot. Every figure shown is read live from `helpdesk.db`.*
+
 ## 1. Project Title
 
 **IT Helpdesk Ticket Manager**
@@ -105,6 +109,8 @@ IT-Helpdesk-Ticket-Manager/
 │   └── config.toml   # Light theme configuration
 ├── helpdesk.db       # SQLite database (auto-created)
 ├── seed_demo.py      # Loads sample tickets for the demonstration
+├── docs/
+│   └── dashboard.png  # Dashboard screenshot used in this README
 └── tests/
     └── test_manager.py  # Unit / API tests
 ```
@@ -141,7 +147,7 @@ Deactivate when finished with `deactivate`.
 pip install -r requirements.txt
 ```
 
-`requirements.txt` contains Streamlit, Flask and requests only. SQLite is part of the Python standard library.
+`requirements.txt` contains Streamlit, Flask, requests and pandas. SQLite is part of the Python standard library.
 
 ## 14. How to Run the Streamlit Application
 

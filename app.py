@@ -96,6 +96,25 @@ div.stTextInput>div>div>input,div.stSelectbox>div>div{
 }
 .livedot{width:6px;height:6px;border-radius:50%;background:#3ecf8e;}
 
+/* live operations strip */
+.opsbanner{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  margin:0 -2.4rem 0;padding:9px 2.4rem;
+  background:linear-gradient(90deg,rgba(91,140,255,.14),rgba(91,140,255,.03));
+  border-bottom:1px solid rgba(91,140,255,.22);
+  color:#bcd0f5;font-size:.75rem;letter-spacing:.02em;
+}
+.opsbanner b{color:#fff;}
+.opsbanner .sep{color:#5f7699;}
+
+/* snapshot mini lists */
+.snapshot-row{margin-bottom:7px;}
+.snapshot-row div.stButton>button{
+  text-align:left;white-space:normal;font-size:.78rem;
+  background:var(--surface2);border-color:var(--line);padding:.5rem .7rem;
+}
+.snapshot-row div.stButton>button:hover{border-color:var(--accent);}
+
 /* hero */
 .hero{
   display:flex;align-items:flex-end;justify-content:space-between;gap:2rem;
@@ -243,6 +262,84 @@ def goto(target, status=None, issue=None):
         st.query_params["issue"] = issue
 
 
+def open_ticket(ticket_id, status):
+    """Deep-link from a snapshot card into the matching filtered ticket."""
+    st.query_params.clear()
+    st.query_params["view"] = "tickets"
+    st.query_params["status"] = status
+    st.query_params["q"] = str(ticket_id)
+
+
+def apply_global_search():
+    """Top-bar search jumps to the ticket list with the term pre-applied."""
+    term = st.session_state.get("global_search", "").strip()
+    if not term:
+        return
+    st.query_params.clear()
+    st.query_params["view"] = "tickets"
+    st.query_params["q"] = term
+
+
+def ops_banner(summary, total, all_tickets):
+    """Compact live operations strip (the helpdesk equivalent of a promo bar)."""
+    oldest = min(
+        (t["raised_date"] for t in all_tickets if t["status"] == "Open"),
+        default="—",
+    )
+    st.markdown(
+        '<div class="opsbanner">'
+        '<span class="livepill"><span class="livedot"></span>LIVE QUEUE</span>'
+        f'<span><b>{summary.get("Open", 0)}</b> open</span><span class="sep">·</span>'
+        f'<span><b>{summary.get("Assigned", 0)}</b> assigned</span><span class="sep">·</span>'
+        f'<span><b>{summary.get("Closed", 0)}</b> closed</span><span class="sep">·</span>'
+        f'<span>oldest open <b>{html.escape(str(oldest))}</b></span>'
+        f'<span style="margin-left:auto">tracking <b>{total}</b> tickets</span>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def snapshot_cards(all_tickets):
+    """Two compact, clickable queue snapshots driven by real records."""
+    opened = sorted(
+        (t for t in all_tickets if t["status"] == "Open"),
+        key=lambda t: (t["raised_date"], t["ticket_id"]),
+    )[:3]
+    closed = sorted(
+        (t for t in all_tickets if t["status"] == "Closed"),
+        key=lambda t: (t["raised_date"], t["ticket_id"]),
+        reverse=True,
+    )[:3]
+
+    left, right = st.columns([1, 1], gap="medium")
+    for container, title, rows, key_prefix in [
+        (left, "Open queue · oldest first", opened, "open"),
+        (right, "Recently closed", closed, "closed"),
+    ]:
+        with container:
+            st.markdown(
+                f'<div class="panel"><div class="panel-head"><h2>{title}</h2>'
+                f"<span>{len(rows)} shown</span></div></div>",
+                unsafe_allow_html=True,
+            )
+            if not rows:
+                st.caption("No tickets in this view yet.")
+                continue
+            for ticket in rows:
+                label = (
+                    f"#{ticket['ticket_id']}  ·  {ticket['raised_by']}  ·  "
+                    f"{ticket['issue_type']}"
+                )
+                st.button(
+                    label,
+                    on_click=open_ticket,
+                    args=(ticket["ticket_id"], ticket["status"]),
+                    use_container_width=True,
+                    key=f"snapshot_{key_prefix}_{ticket['ticket_id']}",
+                )
+                st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
+
+
 def href(target, status=None, issue=None):
     parts = [f"view={target}"]
     if status:
@@ -281,25 +378,31 @@ def brand_bar():
 
 
 def nav_bar(view):
-    a, b, c, d = st.columns([1.1, 1.1, 1, 1.5])
-    with a:
-        st.button("Dashboard", on_click=goto, args=("dashboard",),
-                  type="primary" if view == "dashboard" else "secondary",
-                  use_container_width=True, key="nav_dash")
-    with b:
-        st.button("Tickets", on_click=goto, args=("tickets",),
-                  type="primary" if view == "tickets" else "secondary",
-                  use_container_width=True, key="nav_tickets")
-    with c:
-        st.button("Create", on_click=goto, args=("create",),
-                  type="primary" if view == "create" else "secondary",
-                  use_container_width=True, key="nav_create")
-    with d:
-        st.button("+ New ticket", on_click=goto, args=("create",),
-                  type="primary", use_container_width=True, key="nav_new")
+    nav_area, search_area = st.columns([4.2, 1.8])
+    with nav_area:
+        a, b, c, d = st.columns([1.1, 1.1, 1, 1.5])
+        with a:
+            st.button("Dashboard", on_click=goto, args=("dashboard",),
+                      type="primary" if view == "dashboard" else "secondary",
+                      use_container_width=True, key="nav_dash")
+        with b:
+            st.button("Tickets", on_click=goto, args=("tickets",),
+                      type="primary" if view == "tickets" else "secondary",
+                      use_container_width=True, key="nav_tickets")
+        with c:
+            st.button("Create", on_click=goto, args=("create",),
+                      type="primary" if view == "create" else "secondary",
+                      use_container_width=True, key="nav_create")
+        with d:
+            st.button("+ New ticket", on_click=goto, args=("create",),
+                      type="primary", use_container_width=True, key="nav_new")
+    with search_area:
+        st.text_input("Search tickets", placeholder="Search all tickets…",
+                      key="global_search", on_change=apply_global_search,
+                      label_visibility="collapsed")
 
 
-def page_head(eyebrow, title, subtitle, stamp=""):
+def page_head(eyebrow, title, subtitle, stamp="", actions=None):
     st.markdown(
         f'<div class="hero"><div><div class="eyebrow">{html.escape(eyebrow)}</div>'
         f"<h1>{html.escape(title)}</h1>"
@@ -307,6 +410,19 @@ def page_head(eyebrow, title, subtitle, stamp=""):
         f'<div class="hero-stamp">{stamp}</div></div>',
         unsafe_allow_html=True,
     )
+    if actions:
+        first, second, spacer = st.columns([1, 1, 3])
+        with first:
+            label, target, status, primary = actions[0]
+            st.button(label, on_click=goto, args=(target, status),
+                      type="primary" if primary else "secondary",
+                      use_container_width=True, key=f"hero_{target}_primary")
+        with second:
+            label, target, status, primary = actions[1]
+            st.button(label, on_click=goto, args=(target, status),
+                      type="primary" if primary else "secondary",
+                      use_container_width=True, key=f"hero_{target}_secondary")
+        st.write("")
 
 
 def show_flash():
@@ -428,6 +544,7 @@ tickets = data["tickets"]
 summary = data["summary"]
 total = data["total"]
 
+ops_banner(data["summary"], total, tickets)
 brand_bar()
 nav_bar(view)
 show_flash()
@@ -442,6 +559,10 @@ if view == "dashboard":
         "IT Helpdesk",
         "Track, manage and resolve campus IT support requests.",
         f"<b>{total}</b> tickets in <b>helpdesk.db</b><br>Updated on every interaction",
+        actions=[
+            ("+ New ticket", "create", None, True),
+            ("View open queue", "tickets", "Open", False),
+        ],
     )
 
     if total == 0:
@@ -501,6 +622,9 @@ if view == "dashboard":
                           args=("tickets", None, data["issue"]),
                           use_container_width=True, key="quick_issue")
 
+        st.markdown('<div class="quick-label">Queue snapshots</div>', unsafe_allow_html=True)
+        snapshot_cards(tickets)
+
         st.markdown(
             '<div class="panel" style="margin-top:18px">'
             '<div class="panel-head"><h2>Recent Tickets</h2>'
@@ -535,10 +659,11 @@ elif view == "tickets":
                       type="primary" if status_param == s else "secondary",
                       key=f"filter_{s}")
 
+    initial_q = params.get("q", "")
     search_col, issue_col = st.columns([2, 1])
     with search_col:
         query = st.text_input("Search tickets", placeholder="Ticket ID, name, issue or date",
-                              key="ticket_search")
+                              value=initial_q, key=f"ticket_search_{initial_q}")
     with issue_col:
         issue_options = ["All issues"] + [d["issue_type"] for d in data["distribution"]]
         initial_issue = params.get("issue")
